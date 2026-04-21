@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base target="_top">
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Stock Dashboard — ADE KUL</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --dark:        #1f2937;
+      --dark-2:      #374151;
+      --blue:        #044cbf;
+      --blue-light:  #dbeafe;
+      --grey-50:     #f9fafb;
+      --grey-100:    #f3f4f6;
+      --grey-200:    #e5e7eb;
+      --grey-300:    #d1d5db;
+      --grey-400:    #9ca3af;
+      --grey-600:    #4b5563;
+      --grey-700:    #374151;
+      --text:        #1f2937;
+      --text-muted:  #6b7280;
+      --text-light:  #9ca3af;
+      --border:      #e5e7eb;
+      --green:       #16a34a;
+      --green-bg:    #dcfce7;
+      --amber:       #d97706;
+      --amber-bg:    #fef3c7;
+      --red:         #dc2626;
+      --red-bg:      #fee2e2;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    * { -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      background: var(--grey-100);
+      font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 14px;
+      color: var(--grey-700);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── Loading ─────────────────────────────────────────────────── */
+    .ld-overlay {
+      position: fixed; inset: 0; background: #fff; z-index: 9999;
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: .85rem;
+    }
+    .ld-overlay.hide { display: none !important; }
+    .ld-spin {
+      width: 34px; height: 34px;
+      border: 3px solid var(--grey-200); border-top-color: var(--dark);
+      border-radius: 50%; animation: spin .7s linear infinite;
+    }
+    .ld-txt { font-size: .82rem; color: var(--text-muted); font-weight: 600; letter-spacing: .02em; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Header ──────────────────────────────────────────────────── */
+    .header {
+      background: var(--dark);
+      padding: 0 24px;
+      height: 52px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      position: sticky;
+      top: 0;
+      z-index: 200;
+    }
+
+    .hdr-back {
+      width: 30px; height: 30px; border-radius: 7px;
+      background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; color: rgba(255,255,255,.7); font-size: .82rem;
+      text-decoration: none; transition: all .15s; flex-shrink: 0;
+    }
+    .hdr-back:hover { background: rgba(255,255,255,.16); color: #fff; }
+
+    .hdr-titles { flex: 1; min-width: 0; }
+    .hdr-title  { font-size: .95rem; font-weight: 700; color: #fff; line-height: 1.1; }
+    .hdr-sub    { font-size: .67rem; color: rgba(255,255,255,.45); font-weight: 500; letter-spacing: .03em; text-transform: uppercase; margin-top: 1px; }
+
+    .total-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14);
+      border-radius: 8px; padding: 4px 12px;
+      font-size: .72rem; font-weight: 600; color: rgba(255,255,255,.55);
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .total-badge strong { font-size: .92rem; font-weight: 700; color: #fff; }
+
+    .hdr-btn {
+      width: 30px; height: 30px; border-radius: 7px;
+      background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; color: rgba(255,255,255,.7); font-size: .82rem;
+      transition: all .15s; flex-shrink: 0;
+    }
+    .hdr-btn:hover { background: rgba(255,255,255,.16); color: #fff; }
+    .hdr-btn.spinning i { animation: spin .6s linear infinite; }
+
+    /* ── Sub-header: last updated ────────────────────────────────── */
+    .subhdr {
+      background: #fff; border-bottom: 1px solid var(--border);
+      padding: 5px 24px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 1rem; flex-wrap: wrap;
+    }
+    .last-updated { font-size: .7rem; color: var(--text-light); display: flex; align-items: center; gap: .3rem; }
+
+    /* ── Stats row (compact) ─────────────────────────────────────── */
+    .stats-row {
+      background: #fff; border-bottom: 1px solid var(--border);
+      padding: 7px 24px; display: flex; align-items: center;
+      gap: 0; flex-shrink: 0; flex-wrap: wrap;
+    }
+    @media(max-width:680px) { .stats-row { padding: 6px 12px; } }
+
+    .stat-item  { display: flex; flex-direction: column; padding: 3px 18px 3px 0; }
+    .stat-item:first-child { padding-left: 0; }
+    .stat-value { font-size: 1.25rem; font-weight: 700; color: var(--text); line-height: 1.15; }
+    .stat-label { font-size: .63rem; color: var(--text-light); font-weight: 600;
+                  text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
+    .stat-divider { width: 1px; background: var(--border); align-self: stretch; margin: 3px 18px 3px 0; flex-shrink: 0; }
+
+    .stat-value.skeleton {
+      background: var(--grey-100); border-radius: 4px; color: transparent; min-width: 28px;
+      animation: pulse 1.4s ease infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+    /* ── Health bar (inline, slim) ───────────────────────────────── */
+    .health-wrap {
+      margin-left: auto; display: flex; align-items: center; gap: .65rem;
+      flex-shrink: 0; padding-left: 1rem;
+    }
+    @media(max-width:680px) { .health-wrap { display: none; } }
+    .health-pct { font-size: .72rem; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
+    .health-track { width: 120px; height: 6px; background: var(--grey-100); border-radius: 3px; overflow: hidden; display: flex; gap: 1px; }
+    .seg { height: 100%; border-radius: 2px; transition: width .5s; }
+    .seg-sufficient { background: #22c55e; }
+    .seg-atmin      { background: #60a5fa; }
+    .seg-below      { background: #fbbf24; }
+    .seg-out        { background: #f87171; }
+    .seg-nodata     { background: var(--grey-200); }
+    .health-legend { display: flex; gap: .55rem; align-items: center; }
+    .legend-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
+    .legend-item { display: inline-flex; align-items: center; gap: .2rem; font-size: .63rem; font-weight: 600; }
+
+    /* ── Controls bar ────────────────────────────────────────────── */
+    .controls {
+      background: #fff; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+      padding: 7px 24px;
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+    @media(max-width:680px) { .controls { padding: 7px 12px; } }
+
+    .filter-label {
+      font-size: .67rem; font-weight: 700; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: .06em; white-space: nowrap;
+    }
+    .filter-divider {
+      width: 1px; height: 20px; background: var(--grey-200); flex-shrink: 0;
+    }
+
+    .ctl-select {
+      border: 1.5px solid var(--border); border-radius: 6px;
+      font-size: .78rem; color: var(--grey-700); padding: 4px 7px;
+      font-family: inherit; background: var(--grey-50); min-height: 30px;
+      cursor: pointer; transition: border-color .15s;
+    }
+    .ctl-select:focus { outline: none; border-color: var(--dark); background: #fff; }
+
+    /* Search */
+    .search-wrap { position: relative; flex: 1; min-width: 160px; max-width: 300px; }
+    .search-icon { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: var(--text-light); font-size: .8rem; pointer-events: none; }
+    .search-input {
+      width: 100%; padding: 4px 28px 4px 28px;
+      border: 1.5px solid var(--border); border-radius: 6px;
+      font-size: .78rem; color: var(--text); background: var(--grey-50);
+      min-height: 30px; font-family: inherit; transition: border-color .15s;
+    }
+    .search-input:focus { outline: none; border-color: var(--dark); background: #fff; }
+    .search-input::placeholder { color: var(--text-light); }
+    .search-clear {
+      display: none; position: absolute; right: 7px; top: 50%; transform: translateY(-50%);
+      background: none; border: none; color: var(--text-light); cursor: pointer;
+      padding: 2px 3px; line-height: 1; font-size: .78rem;
+    }
+    .search-clear:hover { color: var(--text); }
+
+    .ctl-reset {
+      background: none; border: none; cursor: pointer; font-family: inherit;
+      font-size: .72rem; font-weight: 700; color: var(--text-muted);
+      padding: 4px 8px; border-radius: 5px; transition: background .15s;
+      white-space: nowrap;
+    }
+    .ctl-reset:hover { background: var(--grey-100); color: var(--text); }
+
+    .result-count { font-size: .72rem; color: var(--text-light); margin-left: auto; white-space: nowrap; }
+
+    /* ── Table wrapper ───────────────────────────────────────────── */
+    #tableWrapper { width: 100%; }
+
+    .table-card {
+      background: #fff; border: 1px solid var(--border); border-radius: 10px;
+      overflow: hidden; margin: .75rem 1.5rem 2rem;
+    }
+    @media(max-width:680px) { .table-card { margin: .75rem .75rem 2rem; border-radius: 8px; } }
+
+    .table-card-hdr {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: .6rem 1rem; border-bottom: 1px solid var(--border);
+      background: var(--grey-50);
+    }
+    .table-card-hdr-title {
+      font-size: .78rem; font-weight: 700; color: var(--text);
+      display: flex; align-items: center; gap: .4rem;
+    }
+    .table-card-hdr-title i { color: var(--dark); }
+    .row-count { font-size: .7rem; color: var(--text-muted); font-weight: 500; }
+
+    .table-container {
+      overflow: auto;
+      max-height: calc(100vh - 390px);
+      -webkit-overflow-scrolling: touch;
+      width: 100%;
+    }
+
+    /* ── Data table ──────────────────────────────────────────────── */
+    .data-table {
+      margin: 0; border-collapse: collapse;
+      table-layout: fixed;
+      min-width: 1350px; width: 100%;
+      font-size: .79rem;
+    }
+
+    .data-table thead {
+      background: var(--dark) !important;
+      position: sticky; top: 0; z-index: 10;
+    }
+    .data-table thead th {
+      background: var(--dark) !important;
+      color: rgba(255,255,255,.8) !important;
+      font-size: .63rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .07em;
+      padding: 0 10px; height: 32px;
+      border-bottom: 2px solid var(--dark-2) !important;
+      border-right: 1px solid rgba(255,255,255,.07);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      font-family: 'DM Sans', sans-serif;
+    }
+    .data-table thead th:last-child { border-right: none; }
+
+    .data-table tbody td {
+      padding: 7px 10px; vertical-align: middle;
+      border-bottom: 1px solid var(--grey-100);
+      border-right: 1px solid var(--grey-100);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .data-table tbody td:last-child { border-right: none; }
+    .data-table tbody tr:last-child td { border-bottom: none; }
+    .data-table tbody tr:hover td { background: #f0f4ff; }
+
+    /* Column widths */
+    .col-pn      { width: 130px; }
+    .col-desc    { width: 200px; white-space: normal !important; word-break: break-word; line-height: 1.4; }
+    .col-station { width: 68px;  text-align: center; }
+    .col-ac      { width: 100px; }
+    .col-pri     { width: 80px;  text-align: center; }
+    .col-alt     { width: 200px; white-space: normal !important; }
+    .col-minqty  { width: 65px;  text-align: center; }
+    .col-qty     { width: 200px; white-space: normal !important; }
+    .col-status  { width: 120px; text-align: center; }
+
+    /* Location breakdown stack */
+    .loc-stack   { display: flex; flex-direction: column; gap: .28rem; }
+    .loc-total   { font-size: .78rem; font-weight: 700; color: var(--text); margin-bottom: .15rem; display: flex; align-items: center; gap: .3rem; }
+    .loc-total .loc-cnt { font-size: .62rem; font-weight: 600; color: var(--text-muted); background: var(--grey-100); border-radius: 4px; padding: .05rem .35rem; }
+    .loc-row     { display: flex; align-items: center; gap: .35rem; line-height: 1.2; }
+    .loc-q       { font-size: .72rem; font-weight: 700; color: var(--text); min-width: 18px; text-align: right; }
+    .loc-s       { font-size: .72rem; color: var(--text-muted); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .loc-o       { font-size: .6rem; font-weight: 700; background: var(--grey-100); color: var(--text-muted); border-radius: 4px; padding: .05rem .3rem; flex-shrink: 0; font-family: monospace; letter-spacing: .03em; }
+    .loc-alt-tag { font-size: .6rem; font-weight: 700; color: var(--blue); background: var(--blue-light); border-radius: 4px; padding: .05rem .3rem; flex-shrink: 0; }
+    .col-by      { width: 120px; }
+    .col-date    { width: 115px; text-align: center; }
+
+    /* Alt part expand/collapse */
+    .alt-list    { margin: 0; padding-left: 1.05rem; list-style: decimal; }
+    .alt-list li { font-family: monospace; font-size: .72rem; padding: .04rem 0;
+                   display: flex; align-items: center; justify-content: space-between; gap: .35rem; }
+    .alt-more-btn {
+      display: inline-flex; align-items: center; gap: .25rem; margin-top: .25rem;
+      background: none; border: none; cursor: pointer; font-family: inherit;
+      font-size: .67rem; font-weight: 700; color: var(--blue); padding: 0;
+      line-height: 1; text-decoration: underline; text-underline-offset: 2px;
+    }
+    .alt-more-btn:hover { color: var(--dark); }
+
+    /* ── Status badges ───────────────────────────────────────────── */
+    .badge-status {
+      display: inline-flex; align-items: center; gap: .3rem;
+      border-radius: 20px; padding: .2rem .65rem;
+      font-size: .65rem; font-weight: 700; white-space: nowrap;
+    }
+    .bs-sufficient { background: #dcfce7; color: #14532d; border: 1px solid #86efac; }
+    .bs-atmin      { background: #dbeafe; color: #1e3a8a; border: 1px solid #93c5fd; }
+    .bs-below      { background: #fef3c7; color: #78350f; border: 1px solid #fcd34d; }
+    .bs-out        { background: #fee2e2; color: #7f1d1d; border: 1px solid #fca5a5; }
+    .bs-nodata     { background: var(--grey-100); color: var(--text-muted); border: 1px solid var(--grey-300); }
+
+    /* ── Priority badges ─────────────────────────────────────────── */
+    .pri-badge {
+      display: inline-flex; align-items: center; gap: .25rem;
+      border-radius: 5px; padding: .14rem .5rem;
+      font-size: .63rem; font-weight: 700; white-space: nowrap;
+    }
+    .pri-aog { background: var(--red-bg); color: #7f1d1d; border: 1px solid #fca5a5; }
+    .pri-rec { background: var(--green-bg); color: #14532d; border: 1px solid #86efac; }
+    .pri-rou { background: var(--grey-100); color: var(--grey-700); border: 1px solid var(--grey-300); }
+
+
+
+    /* ── Empty / error state ─────────────────────────────────────── */
+    .empty-state { padding: 3rem 1.5rem; text-align: center; color: var(--text-muted); }
+    .empty-state i { font-size: 2rem; display: block; margin-bottom: .75rem; opacity: .35; }
+    .empty-state p { font-size: .85rem; margin: 0; }
+
+    /* ── Toast ───────────────────────────────────────────────────── */
+    .toast-success { background: #dcfce7; border-left: 4px solid var(--green); color: #14532d; }
+    .toast-error   { background: var(--red-bg); border-left: 4px solid var(--red); color: #7f1d1d; }
+    .toast-container { z-index: 9999; }
+
+    /* ── Mobile ──────────────────────────────────────────────────── */
+    @media(max-width: 680px) {
+      .header { padding: 0 12px; }
+      .subhdr { padding: 5px 12px; }
+      .controls { gap: 6px; }
+      .search-wrap { max-width: none; flex: 1 1 160px; }
+      .total-badge { display: none; }
+      .data-table { min-width: 1200px; }
+      .table-container { max-height: calc(100vh - 420px); }
+    }
+
+
+    /* ══ Full-Screen Add-Part Modal ════════════════════════════════ */
+    .fm-overlay{display:none;position:fixed;inset:0;z-index:400;background:rgba(0,0,0,.55);align-items:center;justify-content:center}
+    .fm-overlay.open{display:flex}
+    .fm-modal{background:var(--grey-100,#f3f4f6);width:min(1100px,96vw);max-height:92vh;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.28);animation:fmIn .22s cubic-bezier(.4,0,.2,1)}
+    @keyframes fmIn{from{transform:scale(.96) translateY(10px);opacity:0}to{transform:scale(1) translateY(0);opacity:1}}
+    .fm-hdr{background:var(--dark,#1f2937);padding:0 20px;height:50px;flex-shrink:0;display:flex;align-items:center;gap:12px}
+    .fm-hdr-ttl{flex:1;min-width:0}
+    .fm-hdr-title{font-size:.9rem;font-weight:700;color:#fff}
+    .fm-hdr-sub{font-size:.63rem;color:rgba(255,255,255,.4);text-transform:uppercase;letter-spacing:.04em}
+    .fm-close{width:28px;height:28px;border-radius:6px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.15);color:rgba(255,255,255,.65);cursor:pointer;font-size:.85rem;display:flex;align-items:center;justify-content:center}
+    .fm-close:hover{background:rgba(255,255,255,.2);color:#fff}
+    .fm-body{flex:1;overflow-y:auto;padding:1.1rem 1.25rem 1.5rem;-webkit-overflow-scrolling:touch}
+    .fm-footer{padding:.75rem 1.25rem;border-top:1px solid var(--border,#e5e7eb);background:var(--grey-50,#f9fafb);flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:.75rem}
+    .fm-note{font-size:.65rem;color:var(--text-light,#9ca3af)}
+    .fm-submit-btn{background:var(--dark,#1f2937);color:#fff;border:none;border-radius:7px;padding:.55rem 1.4rem;font-size:.84rem;font-weight:700;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:.4rem;transition:background .15s}
+    .fm-submit-btn:hover{background:var(--dark-2,#374151)}
+    .fm-submit-btn:disabled{opacity:.55;cursor:default}
+    /* inner form */
+    .fm .fm-card{background:#fff;border:1px solid var(--border,#e5e7eb);border-radius:10px;overflow:visible}
+    .fm .fm-card+.fm .fm-card{margin-top:.85rem}
+    .fm .fm-meta-row{display:flex;align-items:center;gap:1rem;padding:.55rem 1rem;border-bottom:1px solid var(--border,#e5e7eb);background:var(--grey-50,#f9fafb);border-radius:10px 10px 0 0;flex-wrap:wrap}
+    .fm .fm-meta-item{display:flex;align-items:center;gap:.4rem;font-size:.78rem;color:var(--text-muted,#6b7280)}
+    .fm .fm-meta-item strong{color:var(--text,#1f2937);font-weight:600}
+    .fm .ac-strip{padding:.75rem 1rem;border-bottom:1px solid var(--border,#e5e7eb);background:#f5f8ff;display:flex;align-items:flex-end;gap:1rem;flex-wrap:wrap}
+    .fm .ac-toggle-wrap{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
+    .fm .ac-toggle{display:none}
+    .fm .ac-lbl{display:inline-flex;align-items:center;gap:.3rem;padding:.28rem .75rem;border:1.5px solid var(--border,#e5e7eb);border-radius:20px;font-size:.8rem;font-weight:600;color:var(--text-muted,#6b7280);cursor:pointer;background:#fff;transition:all .15s}
+    .fm .ac-toggle:checked+.fm .ac-lbl,.fm .ac-toggle:checked+.ac-lbl{background:var(--blue-light,#dbeafe);color:var(--blue,#044cbf);border-color:#93c5fd;font-weight:700}
+    .fm .fm-select{border:1.5px solid var(--border,#e5e7eb);border-radius:7px;font-size:.84rem;color:var(--text,#1f2937);background:var(--grey-50,#f9fafb);padding:.45rem .7rem;font-family:inherit;cursor:pointer;transition:border-color .15s}
+    .fm .fm-select:focus{outline:none;border-color:var(--dark,#1f2937);background:#fff}
+    .fm .fm-card-hdr{display:flex;align-items:center;gap:.5rem;padding:.65rem 1rem;border-bottom:1px solid var(--border,#e5e7eb);background:var(--grey-50,#f9fafb)}
+    .fm .fm-sec-icon{width:24px;height:24px;border-radius:6px;background:var(--blue-light,#dbeafe);color:var(--blue,#044cbf);display:flex;align-items:center;justify-content:center;font-size:.75rem;flex-shrink:0}
+    .fm .fm-card-hdr h3{font-size:.8rem;font-weight:700;color:var(--text,#1f2937);margin:0;flex:1}
+    .fm .fm-card-body{padding:1rem}
+    .fm .part-card{border:1.5px solid var(--border,#e5e7eb);border-radius:9px;margin-bottom:.85rem;background:#fff;overflow:visible}
+    .fm .part-card-hdr{background:var(--blue-light,#dbeafe);border-bottom:1px solid #bfdbfe;padding:.42rem .85rem;display:flex;align-items:center;justify-content:space-between;border-radius:8px 8px 0 0}
+    .fm .part-card-lbl{font-size:.65rem;font-weight:700;color:var(--blue,#044cbf);text-transform:uppercase;letter-spacing:.07em;display:flex;align-items:center;gap:.4rem}
+    .fm .part-card-rm{background:none;border:none;color:#dc2626;font-size:.72rem;font-weight:700;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:.25rem}
+    .fm .part-inner{padding:.9rem;display:grid;grid-template-columns:1fr 1fr;gap:1.1rem;align-items:start}
+    @media(max-width:680px){.fm .part-inner{grid-template-columns:1fr}}
+    .fm .flbl{font-size:.63rem;font-weight:700;color:var(--text-muted,#6b7280);text-transform:uppercase;letter-spacing:.07em;margin-bottom:.22rem;display:block}
+    .fm .req{color:#dc2626}
+    .fm .finput,.fm .fselect{border:1.5px solid var(--border,#e5e7eb);border-radius:7px;font-size:.86rem;color:var(--text,#1f2937);background:#fff;padding:.48rem .75rem;width:100%;transition:border-color .15s;font-family:inherit}
+    .fm .finput:focus,.fm .fselect:focus{border-color:var(--dark,#1f2937);background:#fff;outline:none}
+    .fm .finput:disabled{background:var(--grey-100,#f3f4f6)!important;color:var(--text-muted,#6b7280)!important;cursor:default}
+    .fm .mb-f{margin-bottom:.7rem}
+    .fm .pn-row{display:flex;gap:.65rem;align-items:flex-end}
+    .fm .pn-field{flex:1;min-width:0}
+    .fm .ss-wrap{position:relative}
+    .fm .ss-dd{position:absolute;left:0;right:0;top:calc(100% + 3px);background:#fff;border:1.5px solid #93c5fd;border-radius:8px;z-index:700;max-height:220px;overflow-y:auto;display:none;box-shadow:0 8px 24px rgba(0,0,0,.13)}
+    .fm .ss-dd.open{display:block}
+    .fm .ss-opt{padding:.45rem .85rem;font-size:.82rem;cursor:pointer;color:var(--text,#1f2937);border-bottom:1px solid var(--grey-100,#f3f4f6);line-height:1.45}
+    .fm .ss-opt:last-child{border-bottom:none}
+    .fm .ss-opt:hover{background:var(--blue-light,#dbeafe)}
+    .fm .ss-hint,.fm .ss-empty{padding:.45rem .85rem;font-size:.75rem;color:var(--text-muted,#6b7280)}
+    .fm .ss-searching{padding:.45rem .85rem;font-size:.75rem;color:var(--text-muted,#6b7280);display:flex;align-items:center;gap:.45rem}
+    .fm .ss-spin{width:12px;height:12px;border:2px solid var(--grey-200,#e5e7eb);border-top-color:var(--blue,#044cbf);border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0}
+    .fm .hl{background:#fef08a;color:#78350f;border-radius:2px;padding:0 1px}
+    .fm .qty-wrap{display:flex;align-items:center;width:115px;border:1.5px solid var(--border,#e5e7eb);border-radius:7px;overflow:hidden;background:#fff}
+    .fm .qty-wrap:focus-within{border-color:var(--dark,#1f2937)}
+    .fm .qty-btn{width:30px;height:34px;border:none;background:var(--grey-100,#f3f4f6);color:var(--text-muted,#6b7280);font-size:1rem;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-weight:700}
+    .fm .qty-btn:hover{background:var(--grey-200,#e5e7eb)}
+    .fm .qty-input{border:none;outline:none;text-align:center;font-size:.86rem;font-weight:700;color:var(--text,#1f2937);width:100%;font-family:inherit;background:transparent;padding:0}
+    .fm .qty-input[type=number]{-moz-appearance:textfield}
+    .fm .qty-input::-webkit-inner-spin-button,.fm .qty-input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+    .fm .info-panel{background:var(--grey-50,#f9fafb);border:1.5px solid var(--grey-200,#e5e7eb);border-radius:8px;padding:.7rem .85rem}
+    .fm .info-panel-title{font-size:.63rem;font-weight:700;color:var(--text-muted,#6b7280);text-transform:uppercase;letter-spacing:.07em;display:flex;align-items:center;gap:.35rem;margin-bottom:.45rem}
+    .fm .info-loading{font-size:.75rem;color:var(--text-muted,#6b7280);display:flex;align-items:center;gap:.4rem}
+    .fm .info-divider{height:1px;background:var(--grey-200,#e5e7eb);margin:.5rem 0}
+    .fm .info-hint{display:flex;align-items:center;justify-content:center;min-height:100px}
+    .fm .info-hint p{font-size:.76rem;color:#c4c9d4;text-align:center;line-height:1.5}
+    .fm .alt-grid{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem}
+    .fm .alt-badge{display:inline-flex;background:#fff;border:1.5px solid var(--grey-300,#d1d5db);border-radius:5px;padding:.15rem .5rem;font-size:.72rem;font-weight:600;color:var(--text-muted,#6b7280);font-family:monospace}
+    .fm .alt-none{font-size:.74rem;color:var(--text-light,#9ca3af);font-style:italic}
+    .fm .pri-aog{background:#fee2e2;color:#7f1d1d;border:1px solid #fca5a5;border-radius:5px;padding:.1rem .45rem;font-size:.62rem;font-weight:700}
+    .fm .pri-rec{background:#dcfce7;color:#14532d;border:1px solid #86efac;border-radius:5px;padding:.1rem .45rem;font-size:.62rem;font-weight:700}
+    .fm .mat-badge{display:inline-flex;align-items:center;gap:.25rem;border-radius:5px;padding:.14rem .5rem;font-size:.7rem;font-weight:700;border:1.5px solid}
+    .fm .mc-C,.fm .mc-CF,.fm .mc-MC{background:#dcfce7;color:#14532d;border-color:#86efac}
+    .fm .mc-G,.fm .mc-M{background:#dbeafe;color:#1e3a8a;border-color:#93c5fd}
+    .fm .mc-HD,.fm .mc-S,.fm .mc-SP{background:#f3f4f6;color:#374151;border-color:#d1d5db}
+    .fm .mc-P,.fm .mc-R{background:#ede9fe;color:#4c1d95;border-color:#c4b5fd}
+    .fm .mc-T{background:#ccfbf1;color:#134e4a;border-color:#5eead4}
+    .fm .mc-default{background:#f3f4f6;color:#374151;border-color:#d1d5db}
+    .fm .amos-note{display:flex;align-items:flex-start;gap:.4rem;background:#eff6ff;border:1.5px solid #bfdbfe;border-radius:7px;padding:.42rem .65rem;margin-bottom:.6rem}
+    .fm .amos-note i{color:#1d4ed8;font-size:.78rem;flex-shrink:0;margin-top:.05rem}
+    .fm .amos-note span{font-size:.71rem;color:#1d4ed8;line-height:1.4}
+    .fm .add-part-btn{width:100%;padding:.5rem;border:1.5px dashed #93c5fd;border-radius:8px;background:var(--blue-light,#dbeafe);color:var(--blue,#044cbf);font-size:.8rem;font-weight:700;cursor:pointer;text-align:center;font-family:inherit;transition:background .15s}
+    .fm .add-part-btn:hover:not(:disabled){background:#bfdbfe}
+    .fm .add-part-btn:disabled{opacity:.4;cursor:default}
+    .fm-cf-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:500;align-items:flex-end;justify-content:center}
+    .fm-cf-overlay.open{display:flex}
+    .fm-cf-sheet{background:#fff;border-radius:14px 14px 0 0;width:100%;max-width:560px;max-height:85vh;display:flex;flex-direction:column;animation:fmIn .2s ease}
+    .fm-cf-drag{width:34px;height:4px;background:var(--grey-300,#d1d5db);border-radius:2px;margin:.55rem auto .1rem}
+    .fm-cf-hdr{padding:.6rem 1rem;border-bottom:1px solid var(--border,#e5e7eb);display:flex;align-items:center;justify-content:space-between}
+    .fm-cf-title{font-size:.86rem;font-weight:700;color:var(--text,#1f2937)}
+    .fm-cf-body{overflow-y:auto;flex:1;padding:.85rem 1rem}
+    .fm-cf-foot{padding:.65rem 1rem;border-top:1px solid var(--border,#e5e7eb);display:flex;gap:.5rem}
+    .fm-cf-cancel{flex:1;padding:.5rem;background:var(--grey-100,#f3f4f6);border:1.5px solid var(--border,#e5e7eb);border-radius:7px;font-size:.82rem;font-weight:700;cursor:pointer;font-family:inherit;color:var(--text-muted,#6b7280)}
+    .fm-cf-ok{flex:2;padding:.5rem;background:var(--dark,#1f2937);color:#fff;border:none;border-radius:7px;font-size:.82rem;font-weight:700;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:.4rem}
+    .fm-cf-ok:disabled{opacity:.55;cursor:default}
+    .fm .cf-pc{border:1.5px solid var(--border,#e5e7eb);border-radius:7px;margin-bottom:.45rem;overflow:hidden}
+    .fm .cf-ph{background:var(--blue-light,#dbeafe);padding:.3rem .7rem;font-size:.62rem;font-weight:700;color:var(--blue,#044cbf);text-transform:uppercase;letter-spacing:.06em;display:flex;align-items:center;gap:.4rem}
+    .fm .cf-pb{padding:.5rem .7rem}
+    .fm .cf-row{display:flex;gap:.6rem;margin-bottom:.45rem}
+    .fm .cf-row:last-child{margin-bottom:0}
+    .fm .cf-s{flex:1}
+    .fm .cf-lbl{font-size:.6rem;font-weight:700;color:var(--text-muted,#6b7280);text-transform:uppercase;letter-spacing:.06em;margin-bottom:.15rem}
+    .fm .cf-val{font-size:.82rem;font-weight:600;color:var(--text,#1f2937)}
+  </style>
+</head>
+<body>
+
+<!-- Loading overlay -->
+<div class="ld-overlay" id="loadingScreen">
+  <div class="ld-spin"></div>
+  <span class="ld-txt">Loading dashboard...</span>
+</div>
+
+<!-- ── Header ──────────────────────────────────────────────────── -->
+<div class="header">
+  <a href="#" class="hdr-back" id="backBtn"><i class="bi bi-arrow-left"></i></a>
+  <div class="hdr-titles">
+    <div class="hdr-title">Stock Dashboard</div>
+    <div class="hdr-sub">ADE KUL &middot; Part 145 &middot; FMCI Monitoring</div>
+  </div>
+  <div class="total-badge">Items <strong id="hdrTotal">—</strong></div>
+  <button class="hdr-btn" id="refreshBtn" onclick="loadDashboard()" title="Refresh data">
+    <i class="bi bi-arrow-clockwise"></i>
+  </button>
+  <button onclick="openFormModal()"
+    style="display:inline-flex;align-items:center;gap:6px;padding:0 14px;height:32px;background:#fff;color:#1f2937;border:none;border-radius:20px;font-size:.78rem;font-weight:700;cursor:pointer;font-family:inherit;flex-shrink:0;transition:background .15s;box-shadow:0 1px 4px rgba(0,0,0,.15)"
+    onmouseover="this.style.background='#f0f4ff'" onmouseout="this.style.background='#fff'">
+    <i class="bi bi-plus-circle-fill" style="color:var(--blue,#044cbf)"></i> Add Part
+  </button>
+</div>
+
+<!-- ── Sub-header ─────────────────────────────────────────────── -->
+<div class="subhdr">
+  <div class="last-updated" id="lastUpdated">
+    <i class="bi bi-clock"></i> Loading...
+  </div>
+  <div style="font-size:.67rem;color:var(--text-light)">
+    Source: <span style="font-family:monospace;font-weight:600;color:var(--text-muted)">APPS_PRD.fmci_list</span>
+  </div>
+</div>
+
+<!-- ── Stats row ─────────────────────────────────────────────── -->
+<div class="stats-row" id="statsRow">
+  <div class="stat-item">
+    <div class="stat-value" id="m-total">—</div>
+    <div class="stat-label">Active Items</div>
+  </div>
+  <div class="stat-divider"></div>
+  <div class="stat-item">
+    <div class="stat-value" id="m-sufficient" style="color:#16a34a">—</div>
+    <div class="stat-label">Sufficient</div>
+  </div>
+  <div class="stat-divider"></div>
+  <div class="stat-item">
+    <div class="stat-value" id="m-atmin" style="color:#1d4ed8">—</div>
+    <div class="stat-label">At Min</div>
+  </div>
+  <div class="stat-divider"></div>
+  <div class="stat-item">
+    <div class="stat-value" id="m-below" style="color:#d97706">—</div>
+    <div class="stat-label">Below Min</div>
+  </div>
+  <div class="stat-divider"></div>
+  <div class="stat-item">
+    <div class="stat-value" id="m-out" style="color:#dc2626">—</div>
+    <div class="stat-label">Out of Stock</div>
+  </div>
+  <div class="stat-divider"></div>
+  <div class="stat-item">
+    <div class="stat-value" id="m-nodata" style="color:var(--text-light)">—</div>
+    <div class="stat-label">No Data</div>
+  </div>
+
+  <!-- Health bar, pushed to right -->
+  <div class="health-wrap" id="healthWrap" style="display:none">
+    <div class="health-legend">
+      <span class="legend-item" style="color:#16a34a"><span class="legend-dot" style="background:#22c55e"></span>OK</span>
+      <span class="legend-item" style="color:#d97706"><span class="legend-dot" style="background:#fbbf24"></span>Low</span>
+      <span class="legend-item" style="color:#dc2626"><span class="legend-dot" style="background:#f87171"></span>Out</span>
+    </div>
+    <div class="health-track">
+      <div class="seg seg-sufficient" id="seg-sufficient" style="width:0%"></div>
+      <div class="seg seg-atmin"      id="seg-atmin"      style="width:0%"></div>
+      <div class="seg seg-below"      id="seg-below"      style="width:0%"></div>
+      <div class="seg seg-out"        id="seg-out"        style="width:0%"></div>
+      <div class="seg seg-nodata"     id="seg-nodata"     style="width:0%"></div>
+    </div>
+    <div class="health-pct" id="summaryPct">—</div>
+  </div>
+</div>
+
+<!-- ── Controls bar ───────────────────────────────────────────── -->
+<div class="controls">
+  <span class="filter-label"><i class="bi bi-funnel me-1"></i>Filter</span>
+  <div class="filter-divider"></div>
+
+  <select class="ctl-select" id="filterStation" onchange="applyFilters()">
+    <option value="">All Stations</option>
+    <option value="KUL">KUL</option>
+    <option value="KCH">KCH</option>
+    <option value="BKI">BKI</option>
+    <option value="PEN">PEN</option>
+    <option value="LGK">LGK</option>
+    <option value="JHB">JHB</option>
+  </select>
+
+  <select class="ctl-select" id="filterPriority" onchange="applyFilters()">
+    <option value="">All Priority</option>
+    <option value="AOG">AOG</option>
+    <option value="RECOMMENDED">Recommended</option>
+    <option value="ROUTINE">Routine</option>
+  </select>
+
+  <select class="ctl-select" id="filterStock" onchange="applyFilters()">
+    <option value="">All Stock Status</option>
+    <option value="SUFFICIENT">Sufficient</option>
+    <option value="AT_MIN">At Min</option>
+    <option value="BELOW_MIN">Below Min</option>
+    <option value="OUT_OF_STOCK">Out of Stock</option>
+    <option value="NO_DATA">No Data</option>
+  </select>
+
+  <div class="filter-divider"></div>
+
+  <!-- Search box -->
+  <div class="search-wrap">
+    <i class="bi bi-search search-icon"></i>
+    <input
+      type="text"
+      class="search-input"
+      id="filterSearch"
+      placeholder="Search part no, description or alt part..."
+      oninput="onSearchInput()"
+      autocomplete="off"
+    />
+    <button class="search-clear" id="searchClearBtn" onclick="clearSearch()">
+      <i class="bi bi-x-lg"></i>
+    </button>
+  </div>
+
+  <button class="ctl-reset" onclick="resetFilters()">
+    <i class="bi bi-x-lg me-1"></i>Clear
+  </button>
+
+  <span class="result-count" id="resultCount">—</span>
+</div>
+
+<!-- ── Table ──────────────────────────────────────────────────── -->
+<div id="tableWrapper">
+  <div class="table-card">
+    <div class="table-card-hdr">
+      <div class="table-card-hdr-title">
+        <i class="bi bi-table"></i> FMCI Stock Status
+      </div>
+      <span class="row-count" id="rowCount">—</span>
+    </div>
+    <div class="table-container">
+      <table class="data-table" id="stockTable">
+        <thead>
+          <tr>
+            <th class="col-pn">Part No</th>
+            <th class="col-desc">Description</th>
+            <th class="col-station">Station</th>
+            <th class="col-ac">A/C Type</th>
+            <th class="col-pri">Priority</th>
+            <th class="col-alt">Alt Part No</th>
+            <th class="col-minqty">Min Qty</th>
+            <th class="col-qty">Current Qty &amp; Location</th>
+            <th class="col-status">Stock Status</th>
+            <th class="col-by">Submitted By</th>
+            <th class="col-date">Date Added</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody">
+          <tr><td colspan="11"><div class="empty-state"><i class="bi bi-hourglass-split"></i><p>Loading data...</p></div></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast-container position-fixed bottom-0 end-0 p-3">
+  <div id="liveToast" class="toast align-items-center border-0 shadow-sm" role="alert">
+    <div class="d-flex">
+      <div class="toast-body fw-semibold" id="toastMsg" style="font-size:.84rem"></div>
+      <button type="button" class="btn-close me-2 m-auto" data-bs-dismiss="toast"></button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+var scriptUrl  = '<?= scriptUrl ?>';
+var allRecords = [];
+
+// ── Back button ──────────────────────────────────────────────────
+document.getElementById('backBtn').addEventListener('click', function(e) {
+  e.preventDefault();
+  document.getElementById('loadingScreen').classList.remove('hide');
+  setTimeout(function() { window.top.location.href = scriptUrl + '?page=landing'; }, 50);
+});
+
+// ── Search helpers ───────────────────────────────────────────────
+function onSearchInput() {
+  var val = document.getElementById('filterSearch').value;
+  document.getElementById('searchClearBtn').style.display = val ? 'block' : 'none';
+  applyFilters();
+}
+
+function clearSearch() {
+  document.getElementById('filterSearch').value = '';
+  document.getElementById('searchClearBtn').style.display = 'none';
+  applyFilters();
+}
+
+// ── Load dashboard ───────────────────────────────────────────────
+function loadDashboard() {
+  var btn = document.getElementById('refreshBtn');
+  btn.classList.add('spinning');
+  setMetricsSkeleton(true);
+  document.getElementById('tableBody').innerHTML =
+    '<tr><td colspan="11"><div class="empty-state"><i class="bi bi-hourglass-split"></i><p>Querying BigQuery...</p></div></td></tr>';
+
+  if (typeof google !== 'undefined' && google.script) {
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btn.classList.remove('spinning');
+        document.getElementById('loadingScreen').classList.add('hide');
+        if (res.success) {
+          allRecords = res.records || [];
+          renderMetrics(res.summary);
+          renderSummaryBar(res.summary);
+          document.getElementById('hdrTotal').textContent = res.summary.total || 0;
+          applyFilters();
+          document.getElementById('lastUpdated').innerHTML =
+            '<i class="bi bi-clock"></i> Last refreshed: ' +
+            new Date().toLocaleTimeString('en-MY', {hour:'2-digit', minute:'2-digit'});
+        } else {
+          showError(res.message || 'Failed to load dashboard data.');
+        }
+      })
+      .withFailureHandler(function(err) {
+        btn.classList.remove('spinning');
+        document.getElementById('loadingScreen').classList.add('hide');
+        showError(err.message || 'Server error. Please try again.');
+      })
+      .getDashboardData();
+  } else {
+    // ── Preview / dev mock ───────────────────────────────────────
+    setTimeout(function() {
+      btn.classList.remove('spinning');
+      document.getElementById('loadingScreen').classList.add('hide');
+      var mock = {
+        success: true,
+        summary: { total:8, sufficient:3, atMin:1, below:2, outOfStock:2, noData:1 },
+        records: [
+          { partNo:'CR3522PR-5-03',  description:'BLIND RIVET',         station:'KCH', aircraftType:'A320',       priority:'AOG',         altPartNo:'CR3522-5-03, CR3522-5-3, NAS1149C0363R, NAS1149C0432R, MS35333-35', minQty:10, currentQty:10,   stockStatus:'AT_MIN',       matchedViaAlt:null,             submittedBy:'ahmad@airasia.com',  timestamp:'06/04/2026 11:29', locDetail:'7~KAS-LINE-STORE~MAA|3~KUL-RAMP-STORE~MAA' },
+          { partNo:'D5746019420600', description:'SEAL',                station:'KCH', aircraftType:'A320',       priority:'AOG',         altPartNo:'D5746019420400',            minQty:2,  currentQty:1,    stockStatus:'BELOW_MIN',    matchedViaAlt:'D5746019420400', submittedBy:'limhongkhai@airasia.com', timestamp:'06/04/2026 11:27', locDetail:'1~KAS-LINE-STORE~MAA' },
+          { partNo:'FMU702-03',      description:'METER FUEL',          station:'KUL', aircraftType:'A330',       priority:'AOG',         altPartNo:'ASNA0077E503, CR3522-5-03', minQty:1,  currentQty:0,    stockStatus:'OUT_OF_STOCK', matchedViaAlt:null,             submittedBy:'limhongkhai@airasia.com', timestamp:'06/04/2026 11:31', locDetail:'' },
+          { partNo:'FMUTRENT700',    description:'FMU KIT COMPLETE',    station:'KUL', aircraftType:'A330',       priority:'AOG',         altPartNo:'',                          minQty:1,  currentQty:2,    stockStatus:'SUFFICIENT',   matchedViaAlt:null,             submittedBy:'ahmad@airasia.com',  timestamp:'06/04/2026 11:31', locDetail:'2~KAS-BONDED~KAS' },
+          { partNo:'MS21059L06',     description:'PLATE NUT',           station:'KCH', aircraftType:'A320',       priority:'RECOMMENDED', altPartNo:'',                          minQty:8,  currentQty:null, stockStatus:'NO_DATA',      matchedViaAlt:null,             submittedBy:'',                   timestamp:'06/04/2026 11:27', locDetail:'' },
+          { partNo:'NAS1102E06-8P',  description:'SCREW',               station:'KCH', aircraftType:'A320',       priority:'RECOMMENDED', altPartNo:'',                          minQty:8,  currentQty:12,   stockStatus:'SUFFICIENT',   matchedViaAlt:null,             submittedBy:'zainab@airasia.com', timestamp:'06/04/2026 11:27', locDetail:'8~KAS-LINE-STORE~MAA|4~KAS-BONDED~KAS' },
+          { partNo:'RTV88',          description:'SILICONE HIGH TEMP',  station:'KCH', aircraftType:'A320, A321', priority:'AOG',         altPartNo:'RTV108',                    minQty:2,  currentQty:0,    stockStatus:'OUT_OF_STOCK', matchedViaAlt:null,             submittedBy:'zainab@airasia.com', timestamp:'06/04/2026 11:44', locDetail:'' },
+          { partNo:'TLPD419BS',      description:'RIVET',               station:'KCH', aircraftType:'A320, A321', priority:'AOG',         altPartNo:'TLPD424BS',                 minQty:20, currentQty:5,    stockStatus:'BELOW_MIN',    matchedViaAlt:null,             submittedBy:'limhongkhai@airasia.com', timestamp:'06/04/2026 11:44', locDetail:'3~KAS-LINE-STORE~MAA|2~KUL-RAMP-STORE~AAX' }
+        ]
+      };
+      allRecords = mock.records;
+      renderMetrics(mock.summary);
+      renderSummaryBar(mock.summary);
+      document.getElementById('hdrTotal').textContent = mock.summary.total;
+      applyFilters();
+      document.getElementById('lastUpdated').innerHTML =
+        '<i class="bi bi-clock"></i> Last refreshed: ' +
+        new Date().toLocaleTimeString('en-MY', {hour:'2-digit', minute:'2-digit'}) +
+        ' <span style="color:var(--amber);font-weight:700">(preview)</span>';
+    }, 900);
+  }
+}
+
+// ── Filters ──────────────────────────────────────────────────────
+function applyFilters() {
+  var station  = document.getElementById('filterStation').value;
+  var priority = document.getElementById('filterPriority').value.toUpperCase();
+  var stock    = document.getElementById('filterStock').value;
+  var search   = document.getElementById('filterSearch').value.trim().toUpperCase();
+
+  var filtered = allRecords.filter(function(r) {
+    if (station  && r.station !== station)                               return false;
+    if (priority && (r.priority||'').toUpperCase() !== priority)         return false;
+    if (stock    && r.stockStatus !== stock)                             return false;
+    if (search) {
+      var hit = (r.partNo||'').toUpperCase().indexOf(search)      !== -1 ||
+                (r.description||'').toUpperCase().indexOf(search) !== -1 ||
+                (r.altPartNo||'').toUpperCase().indexOf(search)   !== -1;
+      if (!hit) return false;
+    }
+    return true;
+  });
+
+  renderTable(filtered);
+  var label = filtered.length + ' item' + (filtered.length !== 1 ? 's' : '');
+  document.getElementById('rowCount').textContent    = label;
+  document.getElementById('resultCount').textContent = label;
+}
+
+function resetFilters() {
+  document.getElementById('filterStation').value  = '';
+  document.getElementById('filterPriority').value = '';
+  document.getElementById('filterStock').value    = '';
+  document.getElementById('filterSearch').value   = '';
+  document.getElementById('searchClearBtn').style.display = 'none';
+  applyFilters();
+}
+
+// ── Table render ─────────────────────────────────────────────────
+function renderTable(records) {
+  var tbody = document.getElementById('tableBody');
+  if (!records || !records.length) {
+    tbody.innerHTML = '<tr><td colspan="11"><div class="empty-state"><i class="bi bi-search"></i><p>No items match the current filters.</p></div></td></tr>';
+    return;
+  }
+
+  // Sort alphabetically by part no
+  records = records.slice().sort(function(a, b) {
+    return (a.partNo||'').localeCompare(b.partNo||'');
+  });
+
+  tbody.innerHTML = records.map(function(r, idx) {
+
+    // ── Alt part no cell — show first 3, expand for more ─────
+    var altCell = '';
+    if (r.altPartNo && r.altPartNo.trim()) {
+      var tokens  = r.altPartNo.split(',').map(function(t){ return t.trim(); }).filter(Boolean);
+      var SHOW    = 3;
+      var hasMore = tokens.length > SHOW;
+      var visible = hasMore ? tokens.slice(0, SHOW) : tokens;
+      var hidden  = hasMore ? tokens.slice(SHOW)    : [];
+      var uid     = 'alt-' + idx;
+
+      var renderItem = function(t) {
+        var isMatch = r.matchedViaAlt && r.matchedViaAlt.toUpperCase() === t.toUpperCase();
+        return '<li style="font-weight:' + (isMatch?'700':'500') + ';color:' + (isMatch?'var(--blue)':'var(--grey-700)') + '">' +
+          '<span>' + esc(t) + '</span>' +
+          (isMatch
+            ? '<i class="bi bi-check-circle-fill" style="font-size:.6rem;color:var(--blue);flex-shrink:0"></i>'
+            : '<i class="bi bi-circle"            style="font-size:.6rem;color:var(--grey-300);flex-shrink:0"></i>') +
+        '</li>';
+      };
+
+      altCell =
+        '<ol class="alt-list" id="' + uid + '-vis">' +
+          visible.map(renderItem).join('') +
+        '</ol>';
+
+      if (hasMore) {
+        altCell +=
+          '<ol class="alt-list" id="' + uid + '-hid" style="display:none">' +
+            hidden.map(renderItem).join('') +
+          '</ol>' +
+          '<button class="alt-more-btn" id="' + uid + '-btn" onclick="toggleAlt(\'' + uid + '\',' + hidden.length + ')">' +
+            '<i class="bi bi-chevron-down" style="font-size:.6rem"></i>' +
+            '<span id="' + uid + '-lbl">+' + hidden.length + ' more</span>' +
+          '</button>';
+      }
+    }
+
+    // ── Qty + Location cell ──────────────────────────────────────
+    var qty = (r.currentQty !== null && r.currentQty !== undefined) ? parseInt(r.currentQty) : null;
+    var qtyCell = '';
+    if (qty !== null) {
+      var locRows = '';
+      if (r.locDetail && r.locDetail.trim()) {
+        var lparts = r.locDetail.split('|').slice(0, 6);
+        locRows = lparts.map(function(p) {
+          var f = p.split('~');
+          var lq = f[0] || '', ls = f[1] || '', lo = f[2] || '';
+          return '<div class="loc-row">' +
+            '<span class="loc-q">' + esc(lq) + '</span>' +
+            '<span class="loc-s" title="' + esc(ls) + '">' + esc(ls) + '</span>' +
+            (lo && lo !== '---' ? '<span class="loc-o">' + esc(lo) + '</span>' : '') +
+          '</div>';
+        }).join('');
+      }
+      var altTag = r.matchedViaAlt
+        ? '<span class="loc-alt-tag" title="Qty via alt part"><i class="bi bi-arrow-return-right me-1"></i>' + esc(r.matchedViaAlt) + '</span>'
+        : '';
+      var locCount = r.locDetail ? r.locDetail.split('|').length : 0;
+      qtyCell =
+        '<div class="loc-stack">' +
+          '<div class="loc-total">' +
+            '<strong>' + qty + '</strong>' +
+            (locCount > 0 ? '<span class="loc-cnt">' + locCount + ' loc</span>' : '') +
+            altTag +
+          '</div>' +
+          locRows +
+        '</div>';
+    }
+
+
+    // ── Submitted by cell ─────────────────────────────────────
+    var byVal  = (r.submittedBy||'').trim();
+    var byCell = byVal
+      ? '<span style="font-size:.75rem;color:var(--text-muted)">' + esc(byVal.replace(/@airasia\.com$/i,'')) + '</span>'
+      : '';
+
+    // ── Timestamp cell ────────────────────────────────────────
+    var tsCell = r.timestamp
+      ? '<span style="font-size:.72rem;color:var(--text-muted)">' + esc(r.timestamp) + '</span>'
+      : '';
+
+    return '<tr>' +
+      '<td class="col-pn"  style="font-family:monospace;font-weight:700;font-size:.8rem">'  + esc(r.partNo||'')  + '</td>' +
+      '<td class="col-desc" title="' + esc(r.description||'') + '">'                         + esc(r.description||'') + '</td>' +
+      '<td class="col-station"><span style="font-weight:700;font-size:.76rem">'             + esc(r.station||'')  + '</span></td>' +
+      '<td class="col-ac"  style="font-size:.73rem;color:var(--text-muted)">'               + esc(r.aircraftType||'') + '</td>' +
+      '<td class="col-pri">'  + buildPriBadge(r.priority)      + '</td>' +
+      '<td class="col-alt">'  + altCell                         + '</td>' +
+      '<td class="col-minqty" style="font-weight:600;color:var(--text-muted)">' + (r.minQty!==null&&r.minQty!==undefined ? r.minQty : '') + '</td>' +
+      '<td class="col-qty">'  + qtyCell                         + '</td>' +
+      '<td class="col-status">' + buildStatusBadge(r.stockStatus) + '</td>' +
+      '<td class="col-by">'   + byCell                          + '</td>' +
+      '<td class="col-date">' + tsCell                          + '</td>' +
+    '</tr>';
+  }).join('');
+}
+
+// ── Alt part expand / collapse ────────────────────────────────────
+function toggleAlt(uid, hiddenCount) {
+  var hidEl    = document.getElementById(uid + '-hid');
+  var btn      = document.getElementById(uid + '-btn');
+  var lbl      = document.getElementById(uid + '-lbl');
+  var icon     = btn ? btn.querySelector('i') : null;
+  var expanded = hidEl && hidEl.style.display !== 'none';
+  if (hidEl) hidEl.style.display = expanded ? 'none' : '';
+  if (lbl)   lbl.textContent     = expanded ? ('+' + hiddenCount + ' more') : 'show less';
+  if (icon) { icon.className = (expanded ? 'bi bi-chevron-down' : 'bi bi-chevron-up'); icon.style.fontSize = '.6rem'; }
+}
+
+// ── Badge builders ────────────────────────────────────────────────
+function buildStatusBadge(status) {
+  var map = {
+    'SUFFICIENT'  : ['bs-sufficient', 'bi-check-circle-fill',       'Sufficient'],
+    'AT_MIN'      : ['bs-atmin',      'bi-dash-circle-fill',         'At Min'],
+    'BELOW_MIN'   : ['bs-below',      'bi-exclamation-triangle-fill','Below Min'],
+    'OUT_OF_STOCK': ['bs-out',        'bi-x-circle-fill',            'Out of Stock'],
+    'NO_DATA'     : ['bs-nodata',     'bi-question-circle',          'No Data']
+  };
+  var d = map[status] || map['NO_DATA'];
+  return '<span class="badge-status ' + d[0] + '"><i class="bi ' + d[1] + '"></i>' + d[2] + '</span>';
+}
+
+function buildPriBadge(pri) {
+  var p = (pri||'').toUpperCase();
+  if (p === 'AOG')         return '<span class="pri-badge pri-aog"><i class="bi bi-exclamation-circle-fill"></i>AOG</span>';
+  if (p === 'RECOMMENDED') return '<span class="pri-badge pri-rec"><i class="bi bi-check-circle-fill"></i>REC</span>';
+  return '<span class="pri-badge pri-rou">' + esc(pri||'—') + '</span>';
+}
+
+// ── Metrics ───────────────────────────────────────────────────────
+function renderMetrics(s) {
+  document.getElementById('m-total').textContent      = s.total      !== undefined ? s.total      : '—';
+  document.getElementById('m-sufficient').textContent = s.sufficient !== undefined ? s.sufficient : '—';
+  document.getElementById('m-atmin').textContent      = s.atMin      !== undefined ? s.atMin      : '—';
+  document.getElementById('m-below').textContent      = s.below      !== undefined ? s.below      : '—';
+  document.getElementById('m-out').textContent        = s.outOfStock !== undefined ? s.outOfStock : '—';
+  document.getElementById('m-nodata').textContent     = s.noData     !== undefined ? s.noData     : '—';
+  setMetricsSkeleton(false);
+}
+
+function setMetricsSkeleton(on) {
+  ['m-total','m-sufficient','m-atmin','m-below','m-out','m-nodata'].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (on) { el.classList.add('skeleton');    el.textContent = '00'; }
+    else      el.classList.remove('skeleton');
+  });
+}
+
+// ── Health bar ────────────────────────────────────────────────────
+function renderSummaryBar(s) {
+  var total = s.total || 1;
+  var pct   = function(n){ return (((n||0)/total)*100).toFixed(1); };
+  document.getElementById('seg-sufficient').style.width = pct(s.sufficient) + '%';
+  document.getElementById('seg-atmin').style.width      = pct(s.atMin)      + '%';
+  document.getElementById('seg-below').style.width      = pct(s.below)      + '%';
+  document.getElementById('seg-out').style.width        = pct(s.outOfStock) + '%';
+  document.getElementById('seg-nodata').style.width     = pct(s.noData)     + '%';
+  var okPct = ((((s.sufficient||0) + (s.atMin||0)) / total) * 100).toFixed(0);
+  document.getElementById('summaryPct').textContent = okPct + '% at/above min';
+  document.getElementById('healthWrap').style.display = '';
+}
+
+// ── Error state ───────────────────────────────────────────────────
+function showError(msg) {
+  setMetricsSkeleton(false);
+  ['m-total','m-sufficient','m-atmin','m-below','m-out','m-nodata'].forEach(function(id){
+    document.getElementById(id).textContent = '—';
+  });
+  document.getElementById('tableBody').innerHTML =
+    '<tr><td colspan="11"><div class="empty-state"><i class="bi bi-exclamation-triangle"></i>' +
+    '<p>' + esc(msg) + '</p></div></td></tr>';
+  var el = document.getElementById('liveToast');
+  document.getElementById('toastMsg').textContent = msg;
+  el.classList.remove('toast-success'); el.classList.add('toast-error');
+  new bootstrap.Toast(el, { delay: 5000 }).show();
+}
+
+// ── Utility ───────────────────────────────────────────────────────
+function esc(s) {
+  return String(s||'')
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Init ──────────────────────────────────────────────────────────
+loadDashboard();
+</script>
+
+<!-- ══ Add-Part Full-Screen Modal ══════════════════════════════════ -->
+<div class="fm-overlay" id="fmOverlay" onclick="fmClickOverlay(event)">
+  <div class="fm-modal" onclick="event.stopPropagation()">
+    <div class="fm-hdr">
+      <div class="fm-hdr-ttl">
+        <div class="fm-hdr-title"><i class="bi bi-plus-circle-fill me-1" style="color:#60a5fa"></i>Add Part to FMCI</div>
+        <div class="fm-hdr-sub">ADE KUL &middot; Part 145 &middot; AMOS-sourced parts only</div>
+      </div>
+      <button class="fm-close" onclick="closeFormModal()"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <div class="fm-body fm">
+      <div class="fm-card">
+        <div class="fm-meta-row">
+          <div class="fm-meta-item"><i class="bi bi-calendar3"></i><strong id="fmDate">—</strong></div>
+          <div class="fm-meta-item"><i class="bi bi-person"></i><strong id="fmEmail" style="font-style:italic;color:var(--text-light)">Loading...</strong></div>
+        </div>
+        <div class="ac-strip">
+          <div>
+            <label class="flbl" style="margin-bottom:.4rem">Aircraft Type <span class="req">*</span></label>
+            <div class="ac-toggle-wrap">
+              <input type="checkbox" class="ac-toggle" id="fmac-A320" value="A320"><label class="ac-lbl" for="fmac-A320"><i class="bi bi-airplane"></i>A320</label>
+              <input type="checkbox" class="ac-toggle" id="fmac-A321" value="A321"><label class="ac-lbl" for="fmac-A321"><i class="bi bi-airplane"></i>A321</label>
+              <input type="checkbox" class="ac-toggle" id="fmac-A330" value="A330"><label class="ac-lbl" for="fmac-A330"><i class="bi bi-airplane"></i>A330</label>
+              <input type="checkbox" class="ac-toggle" id="fmac-B737" value="B737"><label class="ac-lbl" for="fmac-B737"><i class="bi bi-airplane"></i>B737</label>
+            </div>
+          </div>
+          <div>
+            <label class="flbl" style="margin-bottom:.4rem">Station <span class="req">*</span></label>
+            <select class="fm-select" id="fmStation" style="width:120px;font-weight:700">
+              <option value="" disabled selected>Select</option>
+              <option value="KUL">KUL</option><option value="BKI">BKI</option>
+              <option value="LGK">LGK</option><option value="PEN">PEN</option>
+              <option value="KCH">KCH</option><option value="JHB">JHB</option>
+            </select>
+          </div>
+        </div>
+        <div class="fm-card-hdr" style="border-radius:0">
+          <div class="fm-sec-icon"><i class="bi bi-box-seam"></i></div>
+          <h3>Parts <span id="fmPartsLbl" style="font-weight:400;color:var(--text-muted)"></span></h3>
+        </div>
+        <div class="fm-card-body">
+          <div id="fmPartList"></div>
+          <button type="button" class="add-part-btn" id="fmAddPartBtn" onclick="fmAddRow()">
+            <i class="bi bi-plus-circle me-1"></i>Add Another Part
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="fm-footer">
+      <span class="fm-note"><i class="bi bi-database-fill me-1"></i>Saved directly to BigQuery &middot; APPS_PRD.fmci_list</span>
+      <button type="button" class="fm-submit-btn" id="fmSubmitBtn" onclick="fmSubmit()">
+        <i class="bi bi-send-fill"></i> Submit
+      </button>
+    </div>
+  </div>
+</div>
+<div class="fm-cf-overlay" id="fmCfOverlay">
+  <div class="fm-cf-sheet fm">
+    <div class="fm-cf-drag"></div>
+    <div class="fm-cf-hdr">
+      <span class="fm-cf-title"><i class="bi bi-clipboard2-check me-1" style="color:var(--blue)"></i>Confirm Submission</span>
+      <button class="fm-close" style="background:var(--grey-100);border:1px solid var(--border);color:var(--text-muted)" onclick="fmCloseCf()"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <div class="fm-cf-body" id="fmCfBody"></div>
+    <div class="fm-cf-foot">
+      <button class="fm-cf-cancel" onclick="fmCloseCf()">Cancel</button>
+      <button class="fm-cf-ok" id="fmCfOkBtn" onclick="fmDoSubmit()"><i class="bi bi-send-fill"></i> Confirm &amp; Submit</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══ FULL-SCREEN ADD-PART MODAL JS ══════════════════════════════
+var FM_MAX=5,fmRows=[],fmCounter=0,fmCache={},fmTimers={},fmPartNos=[],fmEmail='',fmPending=null,fmInitDone=false;
+var FM_MAT={'C':'CONSUMABLE','CF':'CONSUMABLE FLUID','G':'GENERAL MATERIAL','GSE':'GROUND SUPPORT EQUIPMENT','HD':'HARDWARE','KIT':'KIT','M':'MATERIAL','MC':'MISCELLANEOUS CONSUMABLE','MK':'MODIFICATION KIT','N':'NO CATEGORY / NON-STOCK','P':'PROPRIETARY','PMP':'POWERPLANT MATERIAL/PART','R':'REPAIRABLE','RAMP':'RAMP EQUIPMENT','RM':'RAW MATERIAL','S':'STANDARD PART','SP':'SPARE PART','SV':'SERVICEABLE','T':'TOOL'};
+
+function openFormModal(){
+  if(!fmInitDone){
+    fmInitDone=true;
+    var t=new Date();
+    document.getElementById('fmDate').textContent=String(t.getDate()).padStart(2,'0')+'/'+String(t.getMonth()+1).padStart(2,'0')+'/'+t.getFullYear();
+    if(typeof google!=='undefined'&&google.script){
+      google.script.run.withSuccessHandler(function(r){if(r&&r.success){fmEmail=r.email||'';var el=document.getElementById('fmEmail');if(el){el.textContent=fmEmail;el.style.fontStyle='normal';el.style.color=''}}}).withFailureHandler(function(){}).getUserEmail();
+      google.script.run.withSuccessHandler(function(r){if(r&&r.success)fmPartNos=r.partNos||[];}).withFailureHandler(function(){}).getAirsidePartNos();
+    }else{fmEmail='preview@ade.com';var el=document.getElementById('fmEmail');if(el){el.textContent=fmEmail;el.style.fontStyle='normal';el.style.color=''}}
+  }
+  if(!fmRows.length)fmAddRow();
+  document.getElementById('fmOverlay').classList.add('open');
+  document.body.style.overflow='hidden';
+}
+function closeFormModal(){document.getElementById('fmOverlay').classList.remove('open');document.body.style.overflow='';}
+function fmClickOverlay(e){if(e.target===document.getElementById('fmOverlay'))closeFormModal();}
+function fmAddRow(){
+  if(fmRows.length>=FM_MAX)return;
+  var id=++fmCounter;
+  fmRows.push({id:id,partNo:'',description:'',priority:'',quantity:1,remarks:'',matClass:'',alts:[],infoHtml:null,tool:''});
+  fmRenderRows();
+  setTimeout(function(){var el=document.getElementById('fm-row-'+id);if(el)el.scrollIntoView({behavior:'smooth',block:'nearest'});},60);
+}
+function fmRemoveRow(id){fmRows=fmRows.filter(function(r){return r.id!==id;});delete fmTimers[id];if(!fmRows.length)fmAddRow();else fmRenderRows();}
+function fmGetRow(id){return fmRows.find(function(r){return r.id===id;})||null;}
+function fmRenderRows(){
+  var c=document.getElementById('fmPartList');c.innerHTML='';
+  fmRows.forEach(function(row,idx){
+    var priBadge=row.priority==='AOG'?'<span class="pri-aog"><i class="bi bi-exclamation-circle-fill me-1"></i>AOG</span>':row.priority==='RECOMMENDED'?'<span class="pri-rec"><i class="bi bi-check-circle-fill me-1"></i>REC</span>':'';
+    var rmBtn=fmRows.length>1?'<button type="button" class="part-card-rm" onclick="fmRemoveRow('+row.id+')"><i class="bi bi-trash3 me-1"></i>Remove</button>':'';
+    var infoC=row.infoHtml||'<div class="info-loading"><div class="ss-spin"></div><span>Select a part to load info</span></div>';
+    var html='<div class="part-card" id="fm-row-'+row.id+'">'+
+      '<div class="part-card-hdr"><span class="part-card-lbl"><i class="bi bi-box me-1"></i>Part '+(idx+1)+' '+priBadge+'</span>'+rmBtn+'</div>'+
+      '<div class="part-inner">'+
+        '<div>'+
+          '<div class="amos-note"><i class="bi bi-info-circle-fill"></i><span>Part numbers are sourced from AMOS. Parts not in AMOS cannot be added.</span></div>'+
+          '<div class="mb-f pn-row">'+
+            '<div class="pn-field"><label class="flbl">Part No <span class="req">*</span></label>'+
+              '<div class="ss-wrap" id="fmwrap-'+row.id+'">'+
+                '<input type="text" class="finput" id="fminp-'+row.id+'" value="'+fmEsc(row.partNo)+'" placeholder="Type \u2265 2 chars to search..." autocomplete="off" style="text-transform:uppercase" oninput="fmOnInput('+row.id+')" onfocus="fmOnFocus('+row.id+')"/>'+
+                '<input type="hidden" id="fmval-'+row.id+'" value="'+fmEsc(row.partNo)+'"/>'+
+                '<div class="ss-dd" id="fmdd-'+row.id+'"></div>'+
+              '</div></div>'+
+            '<div><label class="flbl">Min Qty <span class="req">*</span></label>'+
+              '<div class="qty-wrap">'+
+                '<button type="button" class="qty-btn" onclick="fmChgQty('+row.id+',-1)">&#8722;</button>'+
+                '<input type="number" class="qty-input" id="fmqty-'+row.id+'" value="'+(row.quantity||1)+'" min="1" max="100" oninput="fmQtyIn('+row.id+')" onblur="fmQtyBl('+row.id+')"/>'+
+                '<button type="button" class="qty-btn" onclick="fmChgQty('+row.id+',1)">&#43;</button>'+
+              '</div></div>'+
+          '</div>'+
+          '<div class="mb-f"><label class="flbl">Description</label><input type="text" class="finput" id="fmdesc-'+row.id+'" value="'+fmEsc(row.description)+'" disabled placeholder="Auto-populated from AMOS"/></div>'+
+          '<div class="mb-f"><label class="flbl">Priority <span class="req">*</span></label>'+
+            '<select class="fselect" id="fmpri-'+row.id+'" onchange="fmSyncPri('+row.id+',this.value)">'+
+              '<option value="" disabled'+((!row.priority)?' selected':'')+'>Select priority</option>'+
+              '<option value="RECOMMENDED"'+((row.priority==='RECOMMENDED')?' selected':'')+'>Recommended</option>'+
+              '<option value="AOG"'+((row.priority==='AOG')?' selected':'')+'>AOG</option>'+
+            '</select></div>'+
+          '<div><label class="flbl">Remarks <span class="req">*</span></label>'+
+            '<textarea class="finput" id="fmrmk-'+row.id+'" rows="3" style="resize:vertical;font-size:.84rem;text-transform:uppercase" placeholder="e.g. Consumables for FMU replacement. Fast moving items." oninput="fmSyncRmk('+row.id+',this.value.toUpperCase());this.value=this.value.toUpperCase()">'+fmEsc(row.remarks)+'</textarea></div>'+
+        '</div>'+
+        '<div>'+
+          '<div class="info-panel" id="fminfo-'+row.id+'" style="display:'+(row.partNo?'block':'none')+'">'+
+            '<div class="info-panel-title"><i class="bi bi-info-circle me-1"></i>Part Info</div>'+
+            '<div id="fminfobody-'+row.id+'">'+infoC+'</div></div>'+
+          '<div class="info-hint" id="fminfohint-'+row.id+'" style="display:'+(row.partNo?'none':'flex')+'">'+
+            '<p><i class="bi bi-arrow-left-circle" style="display:block;font-size:1.4rem;margin-bottom:.5rem"></i>Select a part to view material class &amp; alternate network</p></div>'+
+        '</div>'+
+      '</div></div>';
+    c.insertAdjacentHTML('beforeend',html);
+  });
+  var lbl=document.getElementById('fmPartsLbl');if(lbl)lbl.textContent='('+fmRows.length+'/'+FM_MAX+')';
+  document.getElementById('fmAddPartBtn').disabled=fmRows.length>=FM_MAX;
+}
+function fmChgQty(id,d){var row=fmGetRow(id);var el=document.getElementById('fmqty-'+id);if(!row||!el)return;var nv=Math.min(100,Math.max(1,(parseInt(el.value)||1)+d));row.quantity=nv;el.value=nv;}
+function fmQtyIn(id){var el=document.getElementById('fmqty-'+id);var row=fmGetRow(id);if(!el||!row)return;el.value=el.value.replace(/[^0-9]/g,'').slice(0,3);row.quantity=Math.min(100,Math.max(1,parseInt(el.value)||1));}
+function fmQtyBl(id){var el=document.getElementById('fmqty-'+id);var row=fmGetRow(id);if(!el||!row)return;var nv=Math.min(100,Math.max(1,parseInt(el.value)||1));row.quantity=nv;el.value=nv;}
+function fmSyncPri(id,val){var row=fmGetRow(id);if(!row)return;row.priority=val;var lbl=document.querySelector('#fm-row-'+id+' .part-card-lbl');if(lbl){lbl.querySelectorAll('.pri-aog,.pri-rec').forEach(function(b){b.remove();});if(val==='AOG')lbl.insertAdjacentHTML('beforeend','<span class="pri-aog"><i class="bi bi-exclamation-circle-fill me-1"></i>AOG</span>');else if(val==='RECOMMENDED')lbl.insertAdjacentHTML('beforeend','<span class="pri-rec"><i class="bi bi-check-circle-fill me-1"></i>REC</span>');}}
+function fmSyncRmk(id,val){var r=fmGetRow(id);if(r)r.remarks=val;}
+function fmOnFocus(id){fmSetDD(id,'<div class="ss-hint">Type at least 2 characters to search AMOS</div>');document.getElementById('fmdd-'+id).classList.add('open');document.addEventListener('click',fmCloseH(id));}
+function fmOnInput(id){
+  var inp=document.getElementById('fminp-'+id);var pos=inp.selectionStart;inp.value=inp.value.toUpperCase();try{inp.setSelectionRange(pos,pos);}catch(e){}
+  var q=inp.value.trim();var row=fmGetRow(id);
+  if(row){row.partNo='';row.description='';row.infoHtml=null;row.alts=[];row.matClass='';row.tool='';}
+  document.getElementById('fmval-'+id).value='';document.getElementById('fmdesc-'+id).value='';
+  var ip=document.getElementById('fminfo-'+id);var ih=document.getElementById('fminfohint-'+id);
+  if(ip)ip.style.display='none';if(ih)ih.style.display='flex';
+  if(q.length<2){fmSetDD(id,'<div class="ss-hint">Type at least 2 characters</div>');return;}
+  clearTimeout(fmTimers[id]);fmTimers[id]=setTimeout(function(){fmDoSrch(id,q);},350);
+}
+function fmDoSrch(id,q){
+  var qU=q.toUpperCase();if(fmCache[qU]){fmRenderRes(id,fmCache[qU],qU);return;}
+  fmSetDD(id,'<div class="ss-searching"><div class="ss-spin"></div>Searching BigQuery...</div>');
+  if(typeof google!=='undefined'&&google.script){
+    google.script.run.withSuccessHandler(function(r){if(r&&r.success){fmCache[qU]=r.parts;fmRenderRes(id,r.parts,qU);}else fmSetDD(id,'<div class="ss-empty">Search failed</div>');}).withFailureHandler(function(){fmSetDD(id,'<div class="ss-empty">Search failed</div>');}).searchPartsBQ(q);
+  }else{setTimeout(function(){var mock=[{partNo:'FMU702-03',partmatch:'FMU70203',description:'METER FUEL'},{partNo:'NAS1102E06-8P',partmatch:'NAS1102E068P',description:'SCREW'},{partNo:'MS21059L06',partmatch:'MS21059L06',description:'PLATE NUT'}];var f=mock.filter(function(p){return p.partNo.toUpperCase().indexOf(qU)!==-1||p.description.toUpperCase().indexOf(qU)!==-1;});fmCache[qU]=f;fmRenderRes(id,f,qU);},400);}
+}
+function fmRenderRes(id,parts,qU){
+  var dd=document.getElementById('fmdd-'+id);if(!dd)return;dd.innerHTML='';
+  if(!parts||!parts.length){dd.innerHTML='<div class="ss-empty">No results in AMOS</div>';dd.classList.add('open');return;}
+  if(parts.length===50){var h=document.createElement('div');h.className='ss-hint';h.textContent='Top 50 shown — refine to narrow';dd.appendChild(h);}
+  var qS=qU.replace(/[-\/]/g,'');
+  parts.forEach(function(p){
+    var d=document.createElement('div');d.className='ss-opt';
+    var direct=(p.partNo||'').toUpperCase().indexOf(qU)!==-1;
+    var mHit=qS.length>=2&&(p.partmatch||'').toUpperCase().indexOf(qS)!==-1&&!direct;
+    var mNote=mHit?'<span style="font-size:.67rem;color:#9ca3af;margin-left:.4rem">(via '+fmHL(p.partmatch,qS)+')</span>':'';
+    var dLine=p.description?'<div style="font-size:.76rem;color:var(--text-muted);margin-top:.08rem">'+fmEsc(p.description)+'</div>':'';
+    d.innerHTML='<span style="font-weight:600;font-family:monospace">'+fmHL(p.partNo,qU)+'</span>'+mNote+dLine;
+    d.onmousedown=function(e){e.preventDefault();fmSelPart(id,p);};dd.appendChild(d);
+  });dd.classList.add('open');
+}
+function fmSelPart(id,p){var row=fmGetRow(id);if(row){row.partNo=p.partNo;row.description=p.description||'';row.tool=p.tool||'';row.alts=[];row.matClass='';}document.getElementById('fminp-'+id).value=p.partNo;document.getElementById('fmval-'+id).value=p.partNo;document.getElementById('fmdesc-'+id).value=p.description||'';document.getElementById('fmdd-'+id).classList.remove('open');fmFetchInfo(id,p.partNo,p.tool||'');}
+function fmSetDD(id,html){var dd=document.getElementById('fmdd-'+id);if(dd){dd.innerHTML=html;dd.classList.add('open');}}
+function fmCloseH(id){function h(e){var w=document.getElementById('fmwrap-'+id);if(w&&!w.contains(e.target)){var dd=document.getElementById('fmdd-'+id);if(dd)dd.classList.remove('open');var cur=document.getElementById('fmval-'+id).value;var inp=document.getElementById('fminp-'+id);if(inp)inp.value=cur||'';document.removeEventListener('click',h);}}return h;}
+function fmFetchInfo(id,partNo,tool){
+  var ip=document.getElementById('fminfo-'+id);var ih=document.getElementById('fminfohint-'+id);var body=document.getElementById('fminfobody-'+id);
+  if(!ip||!body)return;ip.style.display='block';if(ih)ih.style.display='none';
+  body.innerHTML='<div class="info-loading"><div class="ss-spin"></div><span>Searching alternate network...</span></div>';
+  if(typeof google!=='undefined'&&google.script){
+    google.script.run.withSuccessHandler(function(r){if(r&&r.success)fmRenderInfo(body,id,r.matClass,r.alts||[],tool,partNo,r.hops);else body.innerHTML='<span class="alt-none">Unable to load part info</span>';}).withFailureHandler(function(){body.innerHTML='<span class="alt-none">Unable to load part info</span>';}).getPartDetails(partNo);
+  }else{setTimeout(function(){fmRenderInfo(body,id,'C',['ALT-001','ALT-002','ALT-003'],'N',partNo,2);},700);}
+}
+function fmRenderInfo(body,id,mc,alts,tool,partNo,hops){
+  mc=(mc||'').trim().toUpperCase();
+  var known=['C','CF','G','GSE','HD','KIT','M','MC','MK','N','P','PMP','R','RAMP','RM','S','SP','SV','T'];
+  var cls='mat-badge mc-'+(known.indexOf(mc)!==-1?mc.replace(/[^A-Z0-9]/g,''):'default');
+  var inAirside=partNo&&fmPartNos.indexOf(partNo.trim().toUpperCase())!==-1;
+  var html='';
+  if(inAirside)html+='<div style="display:flex;align-items:center;gap:.4rem;background:#dcfce7;border:1px solid #86efac;border-radius:6px;padding:.35rem .6rem;margin-bottom:.5rem;font-size:.72rem;font-weight:700;color:#14532d"><i class="bi bi-check-circle-fill"></i>Already in FMCI monitoring list</div>';
+  html+='<div style="display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;margin-bottom:.4rem">';
+  if(mc)html+='<span class="'+cls+'"><i class="bi bi-tag-fill" style="font-size:.65rem"></i>'+fmEsc(mc)+(FM_MAT[mc]?' \u2014 '+fmEsc(FM_MAT[mc]):'')+' </span>';
+  if(tool&&tool.toString().toUpperCase()==='Y')html+='<span style="background:#ccfbf1;color:#134e4a;border:1px solid #5eead4;border-radius:5px;padding:.12rem .45rem;font-size:.68rem;font-weight:700"><i class="bi bi-wrench-adjustable me-1"></i>Tool</span>';
+  html+='</div><div class="info-divider"></div>';
+  var aC=alts?alts.length:0;
+  var hB=hops!=null?'<span style="font-size:.63rem;font-weight:600;color:#9ca3af;background:#f3f4f6;border-radius:4px;padding:.1rem .4rem;margin-left:.35rem">'+hops+(hops===1?' hop':' hops')+'</span>':'';
+  var cB=aC>0?'<span style="font-size:.63rem;font-weight:700;background:var(--blue-light);color:var(--blue);border-radius:10px;padding:.1rem .45rem;margin-left:.35rem">'+aC+' found</span>':'';
+  html+='<div style="font-size:.63rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.07em;display:flex;align-items:center;margin-bottom:.4rem"><i class="bi bi-arrow-left-right me-1"></i>Alternate Part Numbers'+cB+hB+'</div>';
+  if(!aC){html+='<span class="alt-none">No alternates found in AMOS</span>';}
+  else{html+='<div class="alt-grid">';alts.forEach(function(a){html+='<span class="alt-badge" title="'+fmEsc(a)+'">'+fmEsc(a)+'</span>';});html+='</div><div style="display:flex;align-items:center;gap:.3rem;margin-top:.5rem;font-size:.67rem;color:#16a34a;font-weight:600"><i class="bi bi-check-circle-fill"></i>Complete alternate network</div>';}
+  body.innerHTML=html;
+  var row=fmGetRow(id);if(row){row.matClass=mc;row.alts=alts||[];row.infoHtml=html;}
+}
+function fmGetAcTypes(){return['A320','A321','A330','B737'].filter(function(t){var el=document.getElementById('fmac-'+t);return el&&el.checked;});}
+function fmSubmit(){
+  if(!fmGetAcTypes().length){fmToast('Please select at least one Aircraft Type','error');return;}
+  var st=document.getElementById('fmStation');if(!st||!st.value){fmToast('Please select a Station','error');return;}
+  fmRows.forEach(function(row){var rmk=document.getElementById('fmrmk-'+row.id);if(rmk)row.remarks=rmk.value.trim().toUpperCase();var qty=document.getElementById('fmqty-'+row.id);if(qty)row.quantity=Math.min(100,Math.max(1,parseInt(qty.value)||1));});
+  for(var i=0;i<fmRows.length;i++){var row=fmRows[i];var lbl='Part '+(i+1)+': ';if(!document.getElementById('fmval-'+row.id).value){fmToast(lbl+'select a Part No from the search list','error');return;}if(!row.priority){fmToast(lbl+'select a Priority','error');return;}if(!row.remarks){fmToast(lbl+'Remarks is required','error');return;}}
+  fmPending={submittedBy:fmEmail,station:document.getElementById('fmStation').value,aircraftType:fmGetAcTypes().join(', '),parts:fmRows.map(function(row){return{partNo:row.partNo.trim().toUpperCase(),description:row.description.trim().toUpperCase(),priority:row.priority,quantity:row.quantity,matClass:row.matClass,remarks:row.remarks,alts:row.alts||[]};})};
+  fmOpenCf();
+}
+function fmOpenCf(){
+  var p=fmPending;
+  var pH=p.parts.map(function(pt,i){var pB=pt.priority==='AOG'?'<span class="pri-aog"><i class="bi bi-exclamation-circle-fill me-1"></i>AOG</span>':'<span class="pri-rec"><i class="bi bi-check-circle-fill me-1"></i>REC</span>';return'<div class="cf-pc"><div class="cf-ph">Part '+(i+1)+' '+pB+'</div><div class="cf-pb"><div class="cf-row"><div class="cf-s"><div class="cf-lbl">Part No</div><div class="cf-val" style="font-family:monospace">'+fmEsc(pt.partNo)+'</div></div><div class="cf-s"><div class="cf-lbl">Min Qty</div><div class="cf-val">'+pt.quantity+'</div></div></div>'+(pt.description?'<div class="cf-s" style="margin-bottom:.35rem"><div class="cf-lbl">Description</div><div class="cf-val" style="font-weight:400">'+fmEsc(pt.description)+'</div></div>':'')+'<div class="cf-s"><div class="cf-lbl">Remarks</div><div class="cf-val" style="font-weight:400;color:var(--text-muted)">'+fmEsc(pt.remarks)+'</div></div></div></div>';}).join('');
+  document.getElementById('fmCfBody').innerHTML='<div class="cf-row"><div class="cf-s"><div class="cf-lbl">Station</div><div class="cf-val">'+fmEsc(p.station)+'</div></div><div class="cf-s"><div class="cf-lbl">A/C Type</div><div class="cf-val">'+fmEsc(p.aircraftType)+'</div></div><div class="cf-s"><div class="cf-lbl">Submitted By</div><div class="cf-val" style="font-size:.75rem;word-break:break-all">'+fmEsc(p.submittedBy)+'</div></div></div><div style="height:.35rem"></div>'+pH;
+  document.getElementById('fmCfOverlay').classList.add('open');
+}
+function fmCloseCf(){document.getElementById('fmCfOverlay').classList.remove('open');}
+function fmDoSubmit(){
+  if(!fmPending)return;
+  var btn=document.getElementById('fmCfOkBtn');btn.disabled=true;btn.innerHTML='<span class="spinner-border spinner-border-sm me-1" role="status"></span>Submitting...';
+  if(typeof google!=='undefined'&&google.script){
+    google.script.run.withSuccessHandler(function(res){btn.disabled=false;btn.innerHTML='<i class="bi bi-send-fill"></i> Confirm & Submit';fmCloseCf();fmToast(res.message,res.success?'success':'error');if(res.success){fmResetForm();closeFormModal();loadDashboard();}}).withFailureHandler(function(err){btn.disabled=false;btn.innerHTML='<i class="bi bi-send-fill"></i> Confirm & Submit';fmToast((err&&err.message)||'Submission failed','error');}).submitAirsidePart(fmPending);
+  }else{setTimeout(function(){btn.disabled=false;btn.innerHTML='<i class="bi bi-send-fill"></i> Confirm & Submit';fmCloseCf();fmToast('[Preview] '+fmPending.parts.length+' part(s) submitted','success');fmResetForm();closeFormModal();},900);}
+}
+function fmResetForm(){['A320','A321','A330','B737'].forEach(function(t){var el=document.getElementById('fmac-'+t);if(el)el.checked=false;});var st=document.getElementById('fmStation');if(st)st.value='';fmCache={};fmTimers={};fmRows=[];fmCounter=0;fmAddRow();}
+function fmEsc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function fmHL(text,query){if(!query||!text)return fmEsc(text||'');var idx=(text||'').toUpperCase().indexOf((query||'').toUpperCase());if(idx===-1)return fmEsc(text);return fmEsc(text.slice(0,idx))+'<span class="hl">'+fmEsc(text.slice(idx,idx+query.length))+'</span>'+fmEsc(text.slice(idx+query.length));}
+function fmToast(msg,type){var el=document.getElementById('liveToast');if(!el)return;document.getElementById('toastMsg').textContent=msg;el.classList.remove('toast-success','toast-error');el.classList.add(type==='success'?'toast-success':'toast-error');new bootstrap.Toast(el,{delay:4500}).show();}
+</script>
+
+</body>
+</html>
